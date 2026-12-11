@@ -1,38 +1,22 @@
-FROM ubuntu:22.04
+ARG PIXI_VERSION=0.86.0
+FROM ghcr.io/prefix-dev/pixi:${PIXI_VERSION}-jammy
 
-# Install dependencies
-RUN apt-get update && apt-get install -y curl
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
-# Install Pixi
-RUN curl -fsSL https://pixi.sh/install.sh | bash
-ENV PATH="/root/.pixi/bin:$PATH"
-
-# Set working directory
 WORKDIR /app
 
-# Copy project files
-COPY LICENSE /app/LICENSE
-COPY README.md /app/README.md
-COPY pixi.toml /app/pixi.toml
-COPY pixi.lock /app/pixi.lock
-COPY src/ /app/src/
-COPY env/ /app/env/
-RUN mkdir -p /app/data
+# src/ is nodig voor pixi install: het project zelf is een editable pypi-dependency.
+COPY LICENSE README.md pixi.toml pixi.lock ./
+COPY src/ src/
+RUN pixi install --locked
 
-COPY data/ /app/data/
-COPY scripts/ /app/scripts/
+COPY env/ env/
+COPY data/ data/
+COPY scripts/ scripts/
+RUN mkdir -p logs
 
-# Create empty dirs if they don't exist
-RUN mkdir -p /app/logs
-
-# Install dependencies
-RUN pixi install
-
-# Expose the port your FastAPI app uses
 EXPOSE 8000
 
-# Health check for FastAPI
 HEALTHCHECK CMD curl --fail http://localhost:8000/docs
 
-# Start the FastAPI app directly with uvicorn
 ENTRYPOINT ["pixi", "run", "start"]
